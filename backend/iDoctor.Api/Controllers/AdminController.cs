@@ -200,10 +200,10 @@ public class AdminController : ControllerBase
         });
     }
 
-    // GET /api/admin/clients?q=ali
     [HttpGet("clients")]
     public async Task<IActionResult> GetClients(
-        [FromQuery] string? q)
+        [FromQuery] string? q,
+        CancellationToken cancellationToken)
     {
         var query = _db.Patients
             .AsNoTracking()
@@ -216,9 +216,9 @@ public class AdminController : ControllerBase
             query = query.Where(p =>
                 EF.Functions.ILike(p.User.FullName, pattern) ||
                 (p.User.Email != null &&
-                 EF.Functions.ILike(p.User.Email, pattern)) ||
+                EF.Functions.ILike(p.User.Email, pattern)) ||
                 (p.User.PhoneNumber != null &&
-                 EF.Functions.ILike(p.User.PhoneNumber, pattern)));
+                EF.Functions.ILike(p.User.PhoneNumber, pattern)));
         }
 
         var clients = await query
@@ -228,15 +228,14 @@ public class AdminController : ControllerBase
                 id = p.UserId,
                 fullName = p.User.FullName,
                 email = p.User.Email,
-                phoneNumber = p.User.PhoneNumber,
+                phoneNumber = p.User.PhoneNumber ?? "",
                 cityName = p.City != null ? p.City.Name : null,
                 dateOfBirth = p.DateOfBirth,
                 gender = p.Gender,
                 isActive = p.User.IsActive,
-                createdAt = p.User.CreatedAt,
-                appointmentsCount = p.Appointments.Count()
+                createdAt = p.User.CreatedAt
             })
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         return Ok(clients);
     }
@@ -253,7 +252,7 @@ public class AdminController : ControllerBase
                 id = p.UserId,
                 fullName = p.User.FullName,
                 email = p.User.Email,
-                phoneNumber = p.User.PhoneNumber,
+                phoneNumber = p.User.PhoneNumber ?? "",
                 cityName = p.City != null ? p.City.Name : null,
                 dateOfBirth = p.DateOfBirth,
                 gender = p.Gender,

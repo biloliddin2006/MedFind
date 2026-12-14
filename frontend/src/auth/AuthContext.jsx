@@ -239,6 +239,7 @@ export function AuthProvider({ children }) {
     return authenticate("/auth/register/patient", {
       fullName: `${details.firstName.trim()} ${details.lastName.trim()}`.trim(),
       email: details.email.trim(),
+      phoneNumber: details.phoneNumber,
       password: details.password,
     });
   }
@@ -253,6 +254,7 @@ export function AuthProvider({ children }) {
     return authenticate("/auth/register/doctor", {
       fullName: `${details.firstName?.trim() ?? ""} ${details.lastName?.trim() ?? ""}`.trim(),
       email: details.email.trim(),
+      phoneNumber: details.phoneNumber,
       password: details.password,
       bio: details.bio ?? "",
       experienceYears: Number(details.experienceYears ?? 0),
@@ -261,9 +263,19 @@ export function AuthProvider({ children }) {
     });
   }
 
-  async function registerByEmail({ fullName, email, password, role }) {
-    if (!fullName?.trim() || !email?.trim() || !password) {
+  async function registerByEmail({
+    fullName,
+    email,
+    phoneNumber,
+    password,
+    role,
+  }) {
+    if (!fullName?.trim() || !email?.trim() || !phoneNumber?.trim() || !password) {
       throw new Error("Please fill in all required fields.");
+    }
+
+    if (!/^\+992\d{9}$/.test(phoneNumber.trim())) {
+      throw new Error("Enter a valid phone number in format +992XXXXXXXXX.");
     }
 
     const [firstName, ...lastNameParts] = fullName.trim().split(/\s+/);
@@ -273,6 +285,7 @@ export function AuthProvider({ children }) {
       firstName,
       lastName,
       email: email.trim(),
+      phoneNumber: phoneNumber.trim(),
       password,
     };
 

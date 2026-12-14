@@ -1,3 +1,4 @@
+
 using iDoctor.Api.Dtos;
 using iDoctor.Api.Extensions;
 using iDoctor.Api.Services;
@@ -19,17 +20,20 @@ public class AuthController : ControllerBase
     private readonly ApplicationDbContext _db;
     private readonly IJwtTokenService _tokens;
     private readonly IWebHostEnvironment _environment;
+    private readonly ILogger<AuthController> _logger;
 
     public AuthController(
-    UserManager<User> userManager,
-    ApplicationDbContext db,
-    IJwtTokenService tokens,
-    IWebHostEnvironment environment)
+        UserManager<User> userManager,
+        ApplicationDbContext db,
+        IJwtTokenService tokens,
+        IWebHostEnvironment environment,
+        ILogger<AuthController> logger)
     {
         _userManager = userManager;
         _db = db;
         _tokens = tokens;
         _environment = environment;
+        _logger = logger;
     }
 
     [HttpPost("register/patient")]
@@ -66,6 +70,7 @@ public class AuthController : ControllerBase
         RegisterDoctorRequest request)
     {
         var distinctIds = request.SpecialtyIds.Distinct().ToList();
+
         var specialties = await _db.Specialties
             .Where(s => distinctIds.Contains(s.Id))
             .ToListAsync();
@@ -98,6 +103,7 @@ public class AuthController : ControllerBase
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request)
     {
         var user = await _userManager.FindByEmailAsync(request.Email);
+
         if (user is null || !user.IsActive)
             return Unauthorized(new { error = "Invalid email or password." });
 
@@ -111,6 +117,7 @@ public class AuthController : ControllerBase
         }
 
         await _userManager.ResetAccessFailedCountAsync(user);
+
         return Ok(await BuildAuthResponseAsync(user));
     }
 
@@ -118,66 +125,87 @@ public class AuthController : ControllerBase
     [HttpGet("me")]
     public async Task<ActionResult<UserInfo>> Me()
     {
-        var user = await _userManager.FindByIdAsync(User.GetUserId().ToString());
-        if (user is null || !user.IsActive) return Unauthorized();
+        _logger.LogInformation(
+            "Auth/me claims: {Claims}",
+            string.Join(", ", User.Claims.Select(c => $"{c.Type}={c.Value}"))
+        );
+
+        var userId = User.GetUserId();
+
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+
+        if (user is null || !user.IsActive)
+            return Unauthorized();
 
         var roles = await _userManager.GetRolesAsync(user);
+
         return Ok(BuildUserInfo(user, roles));
     }
 
-    private async Task<(User? User, ActionResult? Error)> CreateUserAsync( 
-    RegisterRequestBase request, string role)
+    private async Task<(User? User, ActionResult? Error)> CreateUserAsync(
+        RegisterRequestBase request,
+        string role)
+    {
+        var email = request.Email.Trim().ToLowerInvariant();
+        var phone = request.PhoneNumber.Trim();
+
+        var existingUser = await _userManager.FindByEmailAsync(email);
+
+        if (existingUser is not null)
         {
-            var email = request.Email.Trim().ToLowerInvariant();
-
-            // Check whether email is already registered.
-            var existingUser = await _userManager.FindByEmailAsync(email);
-
-            if (existingUser is not null)
+            return (null, Conflict(new
             {
-                return (null, Conflict(new
-                {
-                    error = "This email is already registered."
-                }));
-            }
-
-            // Create user using email instead of phone number.
-            var user = new User
-                {
-                    Id = Guid.NewGuid(),
-                    UserName = email,
-                    Email = email,
-                    PhoneNumber = string.Empty,
-                    FullName = request.FullName.Trim()
-                };
-
-            // ASP.NET Identity securely hashes the password.
-            var create = await _userManager.CreateAsync(user, request.Password);
-
-            if (!create.Succeeded)
-            {
-                return (null, BadRequest(new
-                {
-                    errors = create.Errors.Select(e => new
-                    {
-                        e.Code,
-                        e.Description
-                    })
-                }));
-            }
-
-            var roleResult = await _userManager.AddToRoleAsync(user, role);
-
-            if (!roleResult.Succeeded)
-            {
-                return (null, BadRequest(new
-                {
-                    errors = roleResult.Errors.Select(e => e.Description)
-                }));
-            }
-
-            return (user, null);
+                error = "This email is already registered."
+            }));
         }
+
+        var phoneExists = await _userManager.Users
+            .AnyAsync(u => u.PhoneNumber == phone);
+
+        if (phoneExists)
+        {
+            return (null, Conflict(new
+            {
+                error = "This phone number is already registered."
+            }));
+        }
+
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            UserName = email,
+            Email = email,
+            PhoneNumber = phone,
+            PhoneNumberConfirmed = false,
+            FullName = request.FullName.Trim()
+        };
+
+        var create = await _userManager.CreateAsync(user, request.Password);
+
+        if (!create.Succeeded)
+        {
+            return (null, BadRequest(new
+            {
+                errors = create.Errors.Select(e => new
+                {
+                    e.Code,
+                    e.Description
+                })
+            }));
+        }
+
+        var roleResult = await _userManager.AddToRoleAsync(user, role);
+
+        if (!roleResult.Succeeded)
+        {
+            return (null, BadRequest(new
+            {
+                errors = roleResult.Errors.Select(e => e.Description)
+            }));
+        }
+
+        return (user, null);
+    }
 
     private async Task<AuthResponse> BuildAuthResponseAsync(User user)
     {
@@ -205,103 +233,90 @@ public class AuthController : ControllerBase
         };
     }
 
-
-
-
-[HttpPost("register/phone")]
-public async Task<ActionResult<AuthResponse>> RegisterByPhone(
-    RegisterByPhoneRequest request)
-{
-    // Temporary registration without OTP is development-only.
-    if (!_environment.IsDevelopment())
+    [HttpPost("register/phone")]
+    public async Task<ActionResult<AuthResponse>> RegisterByPhone(
+        RegisterByPhoneRequest request)
     {
-        return StatusCode(403, new
+        if (!_environment.IsDevelopment())
         {
-            error = "Phone registration requires OTP verification."
-        });
-    }
+            return StatusCode(403, new
+            {
+                error = "Phone registration requires OTP verification."
+            });
+        }
 
-    var phone = request.PhoneNumber.Trim();
-    var role = request.Role.Trim().ToLowerInvariant();
+        var phone = request.PhoneNumber.Trim();
+        var role = request.Role.Trim().ToLowerInvariant();
 
-    // Validate account type.
-    if (role != "patient" && role != "doctor")
-    {
-        return BadRequest(new { error = "Invalid account type." });
-    }
+        if (role != "patient" && role != "doctor")
+            return BadRequest(new { error = "Invalid account type." });
 
-    var identityRole = role == "patient"
-        ? Roles.Patient
-        : Roles.Doctor;
+        var identityRole = role == "patient"
+            ? Roles.Patient
+            : Roles.Doctor;
 
-    // Check whether phone number is already registered.
-    var phoneExists = await _userManager.Users
-        .AnyAsync(u => u.PhoneNumber == phone);
+        var phoneExists = await _userManager.Users
+            .AnyAsync(u => u.PhoneNumber == phone);
 
-    if (phoneExists)
-    {
-        return Conflict(new
+        if (phoneExists)
         {
-            error = "This phone number is already registered."
-        });
-    }
+            return Conflict(new
+            {
+                error = "This phone number is already registered."
+            });
+        }
 
-    await using var tx = await _db.Database.BeginTransactionAsync();
+        await using var tx = await _db.Database.BeginTransactionAsync();
 
-    // Create user without email and password.
-    var user = new User
-    {
-        Id = Guid.NewGuid(),
-        UserName = phone,
-        PhoneNumber = phone,
-        PhoneNumberConfirmed = false,
-        Email = null,
-        FullName = request.FullName.Trim()
-    };
-
-    var createResult = await _userManager.CreateAsync(user);
-
-    if (!createResult.Succeeded)
-    {
-        return BadRequest(new
+        var user = new User
         {
-            errors = createResult.Errors.Select(e => e.Description)
-        });
-    }
+            Id = Guid.NewGuid(),
+            UserName = phone,
+            PhoneNumber = phone,
+            PhoneNumberConfirmed = false,
+            Email = null,
+            FullName = request.FullName.Trim()
+        };
 
-    // Assign Patient or Doctor role.
-    var roleResult = await _userManager.AddToRoleAsync(user, identityRole);
+        var createResult = await _userManager.CreateAsync(user);
 
-    if (!roleResult.Succeeded)
-    {
-        return BadRequest(new
+        if (!createResult.Succeeded)
         {
-            errors = roleResult.Errors.Select(e => e.Description)
-        });
-    }
+            return BadRequest(new
+            {
+                errors = createResult.Errors.Select(e => e.Description)
+            });
+        }
 
-    // Create corresponding profile.
-    if (role == "patient")
-    {
-        _db.Patients.Add(new Patient
+        var roleResult = await _userManager.AddToRoleAsync(user, identityRole);
+
+        if (!roleResult.Succeeded)
         {
-            UserId = user.Id
-        });
-    }
-    else
-    {
-        _db.Doctors.Add(new Doctor
+            return BadRequest(new
+            {
+                errors = roleResult.Errors.Select(e => e.Description)
+            });
+        }
+
+        if (role == "patient")
         {
-            UserId = user.Id,
-            IsVerified = false
-        });
+            _db.Patients.Add(new Patient
+            {
+                UserId = user.Id
+            });
+        }
+        else
+        {
+            _db.Doctors.Add(new Doctor
+            {
+                UserId = user.Id,
+                IsVerified = false
+            });
+        }
+
+        await _db.SaveChangesAsync();
+        await tx.CommitAsync();
+
+        return Ok(await BuildAuthResponseAsync(user));
     }
-
-    await _db.SaveChangesAsync();
-    await tx.CommitAsync();
-
-    return Ok(await BuildAuthResponseAsync(user));
-}
-
-
 }

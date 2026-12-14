@@ -22,7 +22,8 @@ builder.Services.AddCors(options =>
                 "http://127.0.0.1:5173",
                 "http://localhost:5175",
                 "http://127.0.0.1:5174",
-                "https://med-find-steel.vercel.app"
+                "https://med-find-steel.vercel.app",
+                "https://medfind-frontend-ri7j.onrender.com"
             )
             .AllowAnyHeader()
             .AllowAnyMethod();

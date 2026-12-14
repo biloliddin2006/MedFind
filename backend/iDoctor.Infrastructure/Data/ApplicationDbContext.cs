@@ -27,13 +27,7 @@ public class ApplicationDbContext : IdentityDbContext<User, ApplicationRole, Gui
 
    protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // Identity's mappings must come FIRST.
         base.OnModelCreating(modelBuilder);
-
-        // Make PhoneNumber optional.
-        modelBuilder.Entity<User>()
-            .Property(u => u.PhoneNumber)
-            .IsRequired(false);
 
         modelBuilder.Entity<User>()
             .HasOne(u => u.ManagedPharmacy)
@@ -44,6 +38,11 @@ public class ApplicationDbContext : IdentityDbContext<User, ApplicationRole, Gui
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(ApplicationDbContext).Assembly
         );
+
+        // PhoneNumber is required.
+        modelBuilder.Entity<User>()
+            .Property(u => u.PhoneNumber)
+            .IsRequired();
 
         // Identity table names.
         modelBuilder.Entity<ApplicationRole>().ToTable("roles");

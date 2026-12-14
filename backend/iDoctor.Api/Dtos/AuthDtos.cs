@@ -26,9 +26,14 @@ public class RegisterRequestBase
     [Required, EmailAddress, MaxLength(256)]
     public string Email { get; set; } = null!;
 
+    [Required]
+    [RegularExpression(@"^\+992\d{9}$")]
+    public string PhoneNumber { get; set; } = null!;
+
     [Required, MinLength(8), MaxLength(100)]
     public string Password { get; set; } = null!;
 }
+
 
 public class RegisterPatientRequest : RegisterRequestBase
 {

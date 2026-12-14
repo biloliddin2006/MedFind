@@ -50,8 +50,13 @@ export default function PatientRegister() {
 
     setSubmitting(true);
     try {
-      const { confirmPassword, ...accountDetails } = form;
-      await register(accountDetails);
+      const { confirmPassword, phone, ...accountDetails } = form;
+
+      await register({
+        ...accountDetails,
+        phoneNumber: phone.trim(),
+      });
+
       if (USE_MOCK_AUTH) {
         navigate("/login", {
           replace: true,

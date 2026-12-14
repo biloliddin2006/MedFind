@@ -17,10 +17,16 @@ export default function Register() {
   const [submitting, setSubmitting] = useState(false);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [password, setPassword] = useState("");
 
   async function handleSubmit(e) {
     e.preventDefault();
+
+    if (!/^\+992\d{9}$/.test(phoneNumber.trim())) {
+      setError("Enter a valid phone number in format +992XXXXXXXXX.");
+      return;
+    }
 
     try {
       setError("");
@@ -29,6 +35,7 @@ export default function Register() {
       await registerByEmail({
         fullName,
         email,
+        phoneNumber: phoneNumber.trim(),
         password,
         role,
       });
@@ -143,6 +150,25 @@ export default function Register() {
               onChange={(event) => setEmail(event.target.value)}
               placeholder="example@gmail.com"
               autoComplete="email"
+              required
+              disabled={submitting}
+              className={fieldClass}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="phoneNumber" className={labelClass}>
+              Phone number
+            </label>
+            <input
+              id="phoneNumber"
+              type="tel"
+              value={phoneNumber}
+              onChange={(event) => setPhoneNumber(event.target.value)}
+              placeholder="+992XXXXXXXXX"
+              autoComplete="tel"
+              pattern="\+992\d{9}"
+              title="Format: +992XXXXXXXXX"
               required
               disabled={submitting}
               className={fieldClass}

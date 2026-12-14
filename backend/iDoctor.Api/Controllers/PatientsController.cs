@@ -53,7 +53,7 @@ public class PatientsController : ControllerBase
         Id = p.UserId,
         FullName = p.User.FullName,
         Email = p.User.Email!,
-        PhoneNumber = p.User.PhoneNumber!,
+        PhoneNumber = p.User.PhoneNumber,
         DateOfBirth = p.DateOfBirth,
         Gender = p.Gender,
         CityId = p.CityId,
