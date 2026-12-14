@@ -199,6 +199,7 @@ public class ClinicsController : ControllerBase
         clinic.Address = request.Address?.Trim();
         clinic.Phone = request.Phone?.Trim();
         clinic.Description = request.Description?.Trim();
+        clinic.PhotoUrl = request.PhotoUrl?.Trim();
         clinic.IsActive = request.IsActive;
 
         await _db.SaveChangesAsync();
@@ -244,6 +245,26 @@ public class ClinicsController : ControllerBase
                 error = "Укажите HTTP или HTTPS ссылку до 1000 символов."
             });
         }
+
+        var clinic = await _db.Clinics.FindAsync(id);
+
+        if (clinic is null)
+            return NotFound();
+
+        clinic.PhotoUrl = photoUrl;
+        await _db.SaveChangesAsync();
+
+        return Ok(new { photoUrl });
+    }
+
+    [Authorize(Roles = Roles.Admin)]
+    [HttpPut("{id:int}/admin-photo")]
+    public async Task<IActionResult> UpdatePhotoByAdmin(
+        int id,
+        [FromBody] UpdateProfilePhotoRequest request)
+    {
+        if (!request.TryGetPhotoUrl(1000, out var photoUrl))
+            return BadRequest(new { error = "Invalid photo URL." });
 
         var clinic = await _db.Clinics.FindAsync(id);
 

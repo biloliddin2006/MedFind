@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
+import ProfilePhotoForm from "../../components/ProfilePhotoForm";
 
 const API = (
   import.meta.env.VITE_API_BASE_URL || "https://medfind-0woa.onrender.com/api"
@@ -81,6 +82,7 @@ export default function AdminClinics() {
                 <th className="p-4">City</th>
                 <th className="p-4">Address</th>
                 <th className="p-4">Phone</th>
+                <th className="p-4">Photo</th>
               </tr>
             </thead>
 
@@ -101,6 +103,22 @@ export default function AdminClinics() {
                   </td>
                   <td className="p-4">
                     {clinic.phoneNumber || clinic.phone || "—"}
+                  </td>
+                  <td className="p-4">
+                    <ProfilePhotoForm
+                      endpoint={`/clinics/${clinic.id ?? clinic.clinicId}/admin-photo`}
+                      photoUrl={clinic.photoUrl}
+                      onSaved={(photoUrl) =>
+                        setClinics((current) =>
+                          current.map((item) =>
+                            (item.id ?? item.clinicId) ===
+                            (clinic.id ?? clinic.clinicId)
+                              ? { ...item, photoUrl }
+                              : item
+                          )
+                        )
+                      }
+                    />
                   </td>
                 </tr>
               ))}

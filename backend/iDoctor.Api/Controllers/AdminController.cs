@@ -360,7 +360,8 @@ public async Task<IActionResult> GetDoctorsWithoutClinics()
             {
                 id = c.Id,
                 name = c.Name,
-                cityName = c.City != null ? c.City.Name : null
+                cityName = c.City != null ? c.City.Name : null,
+                photoUrl = c.PhotoUrl
             })
             .ToListAsync();
 

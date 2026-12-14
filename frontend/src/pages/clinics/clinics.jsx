@@ -1,6 +1,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import ProfilePhotoForm from "../../components/ProfilePhotoForm";
 
 const API = (
   import.meta.env.VITE_API_BASE_URL ||

@@ -52,6 +52,7 @@ public class ClinicRequest
     [MaxLength(300)] public string? Address { get; set; }
     [MaxLength(20)] public string? Phone { get; set; }
     [MaxLength(2000)] public string? Description { get; set; }
+    [MaxLength(1000)] public string? PhotoUrl { get; set; }
     public bool IsActive { get; set; } = true;
 }
 
